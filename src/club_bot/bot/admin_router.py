@@ -29,6 +29,7 @@ from club_bot.bot.admin_keyboards import (
     payment_test_confirm_keyboard,
     payments_keyboard,
     plan_actions_keyboard,
+    plan_audience_keyboard,
     plan_delete_confirm_keyboard,
     plan_resources_keyboard,
     plans_keyboard,
@@ -71,6 +72,7 @@ from club_bot.services.landing_templates import (
     LandingTemplateNotFoundError,
     LandingTemplateService,
 )
+from club_bot.services.plan_audience import AUDIENCES, parse_telegram_ids
 from club_bot.services.stats import StatsService
 from club_bot.services.telegram_content import (
     TelegramContent,
@@ -119,6 +121,8 @@ def _plan_details(plan: Plan) -> str:
         f"<b>{billing_period_label(plan.billing_months)}</b>\n"
         f"Автопродовження: кожні <b>{billing_period_label(plan.billing_months)}</b>\n"
         f"{trial}"
+        f"Видимість: {AUDIENCES.get(plan.audience or 'all', 'Невідома')}\n"
+        f"Персональних ID: {len(plan.audience_telegram_ids or [])}\n"
         f"Ресурсів: <b>{len(plan.resources)}</b>\n"
         f"Код: <code>{escape(plan.code)}</code>\n\n"
         "Оберіть, що потрібно змінити."
@@ -297,6 +301,7 @@ async def select_plan(
     if plan is None or not plan.is_active:
         await callback.answer("Тариф не знайдено", show_alert=True)
         return
+    await state.clear()
     await state.update_data(selected_plan_id=str(plan_id))
     if isinstance(callback.message, Message):
         await callback.message.edit_text(
@@ -307,6 +312,86 @@ async def select_plan(
             ),
         )
     await callback.answer()
+
+
+def _audience_details(plan: Plan) -> str:
+    ids = ", ".join(map(str, plan.audience_telegram_ids or [])) or "немає"
+    return (
+        f"<b>Кому показувати: {escape(plan.name)}</b>\n"
+        f"Група: {AUDIENCES.get(plan.audience, 'Невідома')}\n"
+        f"Telegram ID: <code>{ids}</code>\n\n"
+        "ID додаються до вибраної групи. Для виключно персонального тарифу "
+        "виберіть «Лише вказані Telegram ID». Це не видає безкоштовного доступу.\n"
+        "Нові — без успішних оплат; завершений доступ — після періоду та grace, "
+        "якщо немає іншої чинної підписки.\n"
+        "«Лише за посиланням» дозволяє публічну оплату, але приховує тариф у меню "
+        "(крім вказаних ID). Інші обмежені групи оплачують через бота."
+    )
+
+
+@admin_router.callback_query(F.data.startswith("adm:aud:"))
+@admin_router.callback_query(F.data.startswith("adm:audset:"))
+@admin_router.callback_query(F.data.startswith("adm:audids:"))
+async def edit_plan_audience(
+    callback: CallbackQuery, admin_service: AdminService,
+    catalog_service: CatalogService, state: FSMContext,
+) -> None:
+    if not await _authorized(callback, admin_service) or callback.data is None:
+        return
+    parts = callback.data.split(":")
+    try:
+        plan_id = uuid.UUID(parts[2])
+        if parts[1] == "audset":
+            plan = await catalog_service.configure_audience(plan_id, audience=parts[3])
+        else:
+            plan = await catalog_service.get_plan(plan_id)
+    except (ValueError, IndexError):
+        await callback.answer("Некоректне налаштування", show_alert=True)
+        return
+    if plan is None or not plan.is_active:
+        await callback.answer("Тариф недоступний", show_alert=True)
+        return
+    await state.clear()
+    text = _audience_details(plan)
+    if parts[1] == "audids":
+        await state.set_state(PlanEditStates.audience_ids)
+        await state.update_data(audience_plan_id=str(plan.id))
+        text += (
+            "\n\nВведіть повний список ID через пробіли, коми або нові рядки (до 100). "
+            "Новий список замінить попередній. «-» очищає список. "
+            "Користувач може ще не бути зареєстрований у боті. "
+            "Щоб скасувати введення, натисніть будь-яку кнопку нижче."
+        )
+    if isinstance(callback.message, Message):
+        await callback.message.edit_text(text, reply_markup=plan_audience_keyboard(plan))
+    await callback.answer()
+
+
+@admin_router.message(PlanEditStates.audience_ids)
+async def save_plan_audience_ids(
+    message: Message, admin_service: AdminService,
+    catalog_service: CatalogService, state: FSMContext,
+) -> None:
+    if not await _authorized(message, admin_service):
+        return
+    data = await state.get_data()
+    if (await state.get_state() != PlanEditStates.audience_ids.state
+            or "audience_plan_id" not in data):
+        return
+    try:
+        ids = parse_telegram_ids(message.text or "")
+        plan = await catalog_service.configure_audience(
+            uuid.UUID(data["audience_plan_id"]), telegram_ids=ids,
+        )
+    except ValueError as error:
+        await message.answer(str(error))
+        return
+    await state.clear()
+    if plan is None:
+        await message.answer("Тариф недоступний")
+        return
+    await message.answer("Список збережено.\n" + _audience_details(plan),
+                         reply_markup=plan_audience_keyboard(plan))
 
 
 @admin_router.callback_query(F.data.startswith("adm:plan_resources:"))
@@ -370,6 +455,11 @@ async def payment_plan_link(
     plan = await catalog_service.get_plan(uuid.UUID(callback.data.rsplit(":", 1)[1]))
     if plan is None or not plan.is_active:
         await callback.answer("Тариф недоступний", show_alert=True)
+        return
+    if plan.audience not in {"all", "link"}:
+        await callback.answer(
+            "Цей тариф має обмежену аудиторію. Оплата доступна з меню бота.", show_alert=True,
+        )
         return
     url = f"{settings.public_base_url.rstrip('/')}/checkout?{urlencode({'plan_code': plan.code})}"
     if isinstance(callback.message, Message):

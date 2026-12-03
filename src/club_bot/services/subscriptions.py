@@ -36,6 +36,7 @@ from club_bot.repositories import (
     UserRepository,
 )
 from club_bot.schemas import CheckoutResponse, SubscriptionView
+from club_bot.services.plan_audience import can_buy_plan
 
 
 class CheckoutNotFoundError(LookupError):
@@ -128,6 +129,7 @@ class SubscriptionService:
         service_url: str,
         default_return_url: str,
         regular_count: int = 24,
+        grace_period_hours: int = 24,
     ) -> None:
         self.session_factory = session_factory
         self.wayforpay = wayforpay
@@ -136,6 +138,7 @@ class SubscriptionService:
         self.service_url = service_url
         self.default_return_url = default_return_url
         self.regular_count = regular_count
+        self.grace_period_hours = grace_period_hours
 
     async def create_checkout(
         self,
@@ -153,6 +156,10 @@ class SubscriptionService:
         async with self.session_factory() as session, session.begin():
             plan = await PlanRepository(session).by_code(plan_code)
             if plan is None:
+                raise PlanNotFoundError(plan_code)
+            if not await can_buy_plan(
+                session, plan, telegram_id, grace_hours=self.grace_period_hours,
+            ):
                 raise PlanNotFoundError(plan_code)
             user = None
             if telegram_id is not None:

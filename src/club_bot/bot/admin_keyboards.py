@@ -6,6 +6,7 @@ from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from club_bot.domain.billing import billing_period_label
 from club_bot.models import LandingTemplate, Plan, TelegramResource
+from club_bot.services.plan_audience import AUDIENCES
 
 
 def admin_menu() -> InlineKeyboardMarkup:
@@ -96,6 +97,7 @@ def plans_keyboard(plans: list[Plan]) -> InlineKeyboardMarkup:
 
 def plan_actions_keyboard(plan: Plan, *, can_archive: bool) -> InlineKeyboardMarkup:
     rows = [
+        [InlineKeyboardButton(text="👥 Кому показувати", callback_data=f"adm:aud:{plan.id}")],
         [
             InlineKeyboardButton(text="🎁 Тріал", callback_data=f"adm:plan_trial:{plan.id}"),
             InlineKeyboardButton(
@@ -133,6 +135,16 @@ def plan_actions_keyboard(plan: Plan, *, can_archive: bool) -> InlineKeyboardMar
             ]
         )
     rows.append([InlineKeyboardButton(text="← До тарифів", callback_data="adm:plans")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def plan_audience_keyboard(plan: Plan) -> InlineKeyboardMarkup:
+    rows = [[InlineKeyboardButton(
+        text=("✓ " if plan.audience == key else "") + label,
+        callback_data=f"adm:audset:{plan.id}:{key}",
+    )] for key, label in AUDIENCES.items()]
+    rows.append([InlineKeyboardButton(text="✏️ Telegram ID", callback_data=f"adm:audids:{plan.id}")])
+    rows.append([InlineKeyboardButton(text="← До тарифу", callback_data=f"adm:plan:{plan.id}")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 

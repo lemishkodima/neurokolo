@@ -17,6 +17,7 @@ from club_bot.domain.rules import as_utc, utc_now
 from club_bot.domain.trial import add_trial_period
 from club_bot.models import Admin, AppSetting, Plan, TelegramResource, plan_resources
 from club_bot.repositories import UserRepository
+from club_bot.services.plan_audience import AUDIENCES, can_buy_plan, parse_telegram_ids
 from club_bot.services.telegram_content import TelegramContent
 
 
@@ -241,9 +242,36 @@ class CatalogService:
         session_factory: async_sessionmaker[AsyncSession],
         *,
         default_plan_code: str,
+        grace_period_hours: int = 24,
     ) -> None:
         self.session_factory = session_factory
         self.default_plan_code = default_plan_code
+        self.grace_period_hours = grace_period_hours
+
+    async def plans_for_user(self, telegram_id: int) -> list[Plan]:
+        plans = await self.list_plans(active=True)
+        async with self.session_factory() as session:
+            return [p for p in plans if await can_buy_plan(
+                session, p, telegram_id, grace_hours=self.grace_period_hours, for_menu=True,
+            )]
+
+    async def configure_audience(
+        self, plan_id: uuid.UUID, *, audience: str | None = None,
+        telegram_ids: list[int] | None = None,
+    ) -> Plan | None:
+        if audience is not None and audience not in AUDIENCES:
+            raise ValueError("Невідома група")
+        if telegram_ids is not None:
+            telegram_ids = parse_telegram_ids(" ".join(map(str, telegram_ids)) or "-")
+        async with self.session_factory() as session, session.begin():
+            plan = await session.get(Plan, plan_id, with_for_update=True)
+            if plan is None or not plan.is_active:
+                return None
+            if audience is not None:
+                plan.audience = audience
+            if telegram_ids is not None:
+                plan.audience_telegram_ids = telegram_ids
+        return await self.get_plan(plan_id)
 
     async def register_resource(
         self,

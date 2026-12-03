@@ -323,6 +323,9 @@ async def test_join_button_contains_signed_personal_checkout_owner() -> None:
             return None
 
     class FakeCatalogService:
+        async def plans_for_user(self, _telegram_id: int) -> list[SimpleNamespace]:
+            return await self.list_plans(active=True)
+
         async def has_used_trial(self, _telegram_id: int) -> bool:
             return False
 
@@ -377,6 +380,9 @@ async def test_join_offers_every_active_plan_when_multiple_are_available() -> No
             raise AccessDeniedError
 
     class FakeCatalogService:
+        async def plans_for_user(self, _telegram_id: int) -> list[SimpleNamespace]:
+            return await self.list_plans(active=True)
+
         async def has_used_trial(self, _telegram_id: int) -> bool:
             return False
 

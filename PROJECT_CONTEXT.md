@@ -2,6 +2,15 @@
 
 Оновлено: 2026-10-21 (тріал і публічна оплата, rc21).
 
+2026-12-03 (rc32): Plan.audience + audience_telegram_ids; міграція b9d3e6a85427
+лише додає поля, всі старі тарифи = all / []. Адмін «Кому показувати» задає
+all/new/trial_used/active/expired/selected/link та до 100 Telegram ID (додаткові
+винятки). selected = тільки ID; link = публічна оплата без меню, крім явних ID.
+new = без paid/claimed checkout; expired = була оплата, але немає entitlement
+active/past_due з урахуванням grace. Спільна перевірка меню й нового checkout;
+анонімні checkout лише all/link. Уже створені checkout, callbacks, claims і підписки
+не переоцінюються. Персональне призначення не видає доступ без оплати.
+
 2026-12-03 (rc31): повторне kicked після bot_unban не стирає походження bot_ban;
 пізніші manual_ban/manual_unban блокують автоматичне розблокування. Без чинного
 entitlement команда вступу не розблоковує. Чинні invite повторно використовуються.

@@ -112,6 +112,7 @@ def build_container(settings: Settings) -> Container:
         service_url=settings.wayforpay_service_url,
         default_return_url=settings.membership_site_url,
         regular_count=settings.wayforpay_regular_count,
+        grace_period_hours=settings.payment_grace_period_hours,
     )
     admin_service = AdminService(session_factory, settings.admin_telegram_ids)
     access_service = AccessService(
@@ -123,7 +124,10 @@ def build_container(settings: Settings) -> Container:
         admin_service=admin_service,
         admin_alerts_enabled=settings.access_error_admin_alerts_enabled,
     )
-    catalog_service = CatalogService(session_factory, default_plan_code=settings.default_plan_code)
+    catalog_service = CatalogService(
+        session_factory, default_plan_code=settings.default_plan_code,
+        grace_period_hours=settings.payment_grace_period_hours,
+    )
     settings_service = SettingsService(session_factory)
     broadcast_service = BroadcastService(
         session_factory,

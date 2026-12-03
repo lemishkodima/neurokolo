@@ -97,6 +97,10 @@ class Plan(TimestampMixin, Base):
     trial_months: Mapped[int] = mapped_column(Integer, default=1, server_default="1")
     trial_duration: Mapped[int | None] = mapped_column(Integer)
     trial_unit: Mapped[str | None] = mapped_column(String(10))
+    audience: Mapped[str] = mapped_column(String(20), default="all", server_default="all")
+    audience_telegram_ids: Mapped[list[int]] = mapped_column(
+        JSON, default=list, server_default="[]",
+    )
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, index=True)
     sort_order: Mapped[int] = mapped_column(Integer, default=0)
 

@@ -337,7 +337,7 @@ async def _offer_checkout(
 ) -> None:
     if message.from_user is None:
         return
-    plans = await catalog_service.list_plans(active=True)
+    plans = await catalog_service.plans_for_user(message.from_user.id)
     used_trial = await catalog_service.has_used_trial(message.from_user.id)
     if not plans:
         await message.answer(
@@ -352,7 +352,7 @@ async def _offer_checkout(
     trial_descriptions: list[str] = []
     seen_renewals: set[tuple[object, ...]] = set()
     for plan in plans:
-        if used_trial:
+        if used_trial and plan.audience == "all" and not plan.audience_telegram_ids:
             # Trial campaign variants can grant exactly the same regular access.
             # Keep different prices, periods and resource bundles separate.
             terms = (

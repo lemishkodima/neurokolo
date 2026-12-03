@@ -437,6 +437,21 @@ legacy expired production subscription and suspends only rules that WayForPay st
 
 ## Production notes
 
+### Plan audiences
+
+In `/admin → Тарифи й доступ → tariff → Кому показувати`, choose one automatic group:
+everyone (default), new/no successful checkout, used trial, current entitlement (including
+grace), or previous payer with no current entitlement. Alternatively choose only explicit
+Telegram IDs or link-only (hidden from the menu, publicly purchasable).
+The Telegram ID editor replaces the full allowlist (up to 100 positive IDs); `-` clears it.
+IDs are additive exceptions to the chosen group, not free subscription grants. They can
+be configured before a user starts the bot. Restricted audiences require an authenticated
+personal bot checkout; anonymous public/internal-API checkout is rejected for those groups.
+Menu and checkout enforce the same policy. Changing a group does not modify subscriptions,
+existing checkout snapshots, renewals or claims of already purchased access.
+Explicitly targeted offers are not collapsed by the generic renewal deduplication.
+The additive migration defaults every existing plan to everyone and an empty ID list.
+
 - A confirmed bot unban retains the preceding bot-ban provenance so a returning paid
   member can retry if Telegram reports `kicked` again. Later manual moderation is a
   recovery barrier; unknown bans are not lifted. Joining still requires entitlement.
