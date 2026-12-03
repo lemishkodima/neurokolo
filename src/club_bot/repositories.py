@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from club_bot.domain.enums import SubscriptionStatus
+from club_bot.domain.enums import CheckoutStatus, SubscriptionStatus
 from club_bot.domain.payments import canonical_wayforpay_order_reference
 from club_bot.models import CheckoutSession, Plan, Subscription, User
 
@@ -14,6 +14,18 @@ from club_bot.models import CheckoutSession, Plan, Subscription, User
 class UserRepository:
     def __init__(self, session: AsyncSession) -> None:
         self.session = session
+
+    async def has_used_trial(self, telegram_id: int) -> bool:
+        return await self.session.scalar(
+            select(CheckoutSession.id)
+            .join(User, User.id == CheckoutSession.user_id)
+            .where(
+                User.telegram_id == telegram_id,
+                CheckoutSession.recurring_amount.is_not(None),
+                CheckoutSession.amount < CheckoutSession.recurring_amount,
+                CheckoutSession.status.in_([CheckoutStatus.PAID, CheckoutStatus.CLAIMED]),
+            ).limit(1)
+        ) is not None
 
     async def by_telegram_id(self, telegram_id: int) -> User | None:
         result: User | None = await self.session.scalar(

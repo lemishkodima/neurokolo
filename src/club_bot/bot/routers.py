@@ -338,6 +338,7 @@ async def _offer_checkout(
     if message.from_user is None:
         return
     plans = await catalog_service.list_plans(active=True)
+    used_trial = await catalog_service.has_used_trial(message.from_user.id)
     if not plans:
         await message.answer(
             "Наразі немає доступних тарифів. Зверніться до техпідтримки."
@@ -349,18 +350,33 @@ async def _offer_checkout(
     )
     checkout_options: list[tuple[str, str]] = []
     trial_descriptions: list[str] = []
+    seen_renewals: set[tuple[object, ...]] = set()
     for plan in plans:
+        if used_trial:
+            # Trial campaign variants can grant exactly the same regular access.
+            # Keep different prices, periods and resource bundles separate.
+            terms = (
+                plan.price, plan.currency, plan.billing_months,
+                tuple(sorted(str(r.id) for r in plan.resources if r.is_active)),
+            )
+            if terms in seen_renewals:
+                continue
+            seen_renewals.add(terms)
+        name = plan.name
+        if used_trial and plan.trial_price is not None:
+            resources = ", ".join(r.name for r in plan.resources if r.is_active)
+            name = f"Продовження: {resources}" if resources else "Продовження доступу"
         checkout_url = add_query_parameter(
             settings.membership_site_url,
             "owner",
             owner_token,
         )
         checkout_url = add_query_parameter(checkout_url, "plan_code", plan.code)
-        label = (
-            f"{plan.name} · {plan.price} {plan.currency} / "
-            f"{billing_period_label(plan.billing_months)}"
-        )
-        if plan.trial_price is not None and plan.trial_price < plan.price:
+        suffix = f" · {plan.price} {plan.currency} / {billing_period_label(plan.billing_months)}"
+        if used_trial and len(name + suffix) > 64:
+            name = name[:max(1, 63 - len(suffix))] + "…"
+        label = name + suffix
+        if not used_trial and plan.trial_price is not None and plan.trial_price < plan.price:
             period = trial_label(
                 plan.trial_duration or plan.trial_months, plan.trial_unit or "months",
             )
@@ -382,7 +398,8 @@ async def _offer_checkout(
         )
     if len(checkout_options) == 1:
         await message.answer(
-            "Оформіть підписку на клуб. Після підтвердження WayForPay бот автоматично "
+            (f"{escape(checkout_options[0][0])}\n\n" if used_trial else "")
+            + "Оформіть підписку на клуб. Після підтвердження WayForPay бот автоматично "
             "надішле повідомлення й персональні посилання доступу.",
             reply_markup=website_button(checkout_options[0][1]),
         )

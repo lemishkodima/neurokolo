@@ -198,7 +198,10 @@ class AccessService:
             event = await session.scalar(
                 select(AccessEvent).where(
                     AccessEvent.chat_id == chat_id, AccessEvent.telegram_id == telegram_id,
-                    AccessEvent.action.in_(["bot_ban", "bot_unban", "manual_ban", "manual_unban"]),
+                    # A successful unban probe does not erase bot provenance: Telegram
+                    # may still report kicked on a later request. Manual moderation is
+                    # a barrier and must never be overridden by this recovery.
+                    AccessEvent.action.in_(["bot_ban", "manual_ban", "manual_unban"]),
                 ).order_by(AccessEvent.occurred_at.desc()).limit(1)
             )
             return event is not None and event.action == "bot_ban"

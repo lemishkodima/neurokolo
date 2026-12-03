@@ -30,6 +30,7 @@ from club_bot.bot.admin_router import (
     trial_back,
 )
 from club_bot.bot.admin_states import PlanEditStates
+from club_bot.bot.routers import _offer_checkout
 from club_bot.config import Settings
 from club_bot.domain.enums import CheckoutStatus, SubscriptionStatus
 from club_bot.domain.rules import as_utc, utc_now
@@ -89,6 +90,47 @@ async def prepare(database: Any, services: Any) -> Any:
             )
         )
     return service
+
+
+async def test_returning_member_menu_uses_regular_terms(database: Any, services: Any) -> None:
+    service = await prepare(database, services)
+    catalog = CatalogService(database[1], default_plan_code="trial")
+    async with database[1]() as session, session.begin():
+        session.add(Plan(code="trial-copy", name="First month discount", price=990,
+                         currency="UAH", billing_months=3, trial_price=1, trial_months=1))
+    message = SimpleNamespace(from_user=SimpleNamespace(id=501), answer=AsyncMock())
+    settings = Settings(**settings_values())
+    await _offer_checkout(message, settings, catalog)  # type: ignore[arg-type]
+    assert "🎁" in message.answer.call_args_list[0].args[0]
+    assert len(message.answer.call_args.kwargs["reply_markup"].inline_keyboard) == 2
+    checkout = await service.create_checkout(
+        plan_code="trial", email=None, phone=None, referral_code=None, return_url=None,
+        telegram_id=501,
+    )
+    assert not await catalog.has_used_trial(501)
+    await service.process_callback(
+        callback(services[2], checkout.order_reference, "10.00", approved=False)
+    )
+    assert not await catalog.has_used_trial(501)
+    await service.process_callback(callback(services[2], checkout.order_reference, "10.00"))
+    assert await catalog.has_used_trial(501)
+    assert not await catalog.has_used_trial(502)
+    message.answer.reset_mock()
+    await _offer_checkout(message, settings, catalog)  # type: ignore[arg-type]
+    message.answer.assert_awaited_once()
+    text = message.answer.call_args.args[0]
+    assert "Продовження" in text and "990" in text
+    assert "🎁" not in text and "Trial" not in text and "discount" not in text
+    assert len(message.answer.call_args.kwargs["reply_markup"].inline_keyboard) == 1
+    # Do not merge genuinely different regular prices.
+    async with database[1]() as session, session.begin():
+        session.add(Plan(code="other", name="Other", price=1990, currency="UAH",
+                         billing_months=3, trial_price=1, trial_months=1))
+    message.answer.reset_mock()
+    await _offer_checkout(message, settings, catalog)  # type: ignore[arg-type]
+    buttons = message.answer.call_args.kwargs["reply_markup"].inline_keyboard
+    assert len(buttons) == 2
+    assert all("Продовження" in row[0].text for row in buttons)
 
 
 @pytest.mark.parametrize("owner", [None, 501])

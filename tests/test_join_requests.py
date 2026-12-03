@@ -234,11 +234,11 @@ async def test_paid_returning_user_is_unbanned_before_invite(tmp_path: Path) -> 
     invites = await access.create_invites(123)
     assert bot.status == "left"
     assert invites
-    assert not await access._owns_ban(-100123, 123)
+    assert await access._owns_ban(-100123, 123)
     await engine.dispose()
 
 
-@pytest.mark.parametrize("source", [None, "manual_ban"])
+@pytest.mark.parametrize("source", [None, "manual_ban", "manual_unban"])
 @pytest.mark.parametrize("alerts_enabled", [True, False])
 async def test_unknown_and_manual_bans_are_preserved(
     tmp_path: Path, source: str | None, alerts_enabled: bool
@@ -247,6 +247,7 @@ async def test_unknown_and_manual_bans_are_preserved(
     bot.status = "kicked"
     if source:
         await access.record_access_event(-100123, 123, "bot_ban")
+        await access.record_access_event(-100123, 123, "bot_unban")
         await access.record_access_event(-100123, 123, source, actor_id=999)
     admins = SimpleNamespace(list_admins=AsyncMock(return_value=[(999, True)]))
     access.admin_service = admins  # type: ignore[assignment]
@@ -272,6 +273,38 @@ async def test_unban_requires_confirmation_and_can_be_retried(tmp_path: Path) ->
     assert await access._owns_ban(-100123, 123)
     bot.unban_chat_member = original  # type: ignore[method-assign]
     assert await access.create_invites(123)
+    await engine.dispose()
+
+
+async def test_returning_ban_after_confirmed_unban_keeps_invite(tmp_path: Path) -> None:
+    engine, _, access, bot, _ = await _access_service(tmp_path)
+    await access.record_access_event(-100123, 123, "bot_ban")
+    bot.status = "kicked"
+    first = await access.create_invites(123)
+    # Reproduce Telegram reporting kicked again after a successful unban probe.
+    bot.status = "kicked"
+    second = await access.create_invites(123)
+    assert bot.status == "left"
+    assert first == second
+    assert len(bot.created) == 1
+    assert not bot.revoked
+    await engine.dispose()
+
+
+async def test_expired_user_is_not_unbanned_by_join(tmp_path: Path) -> None:
+    engine, factory, access, bot, _ = await _access_service(tmp_path)
+    await access.record_access_event(-100123, 123, "bot_ban")
+    await access.record_access_event(-100123, 123, "bot_unban")
+    bot.status = "kicked"
+    async with factory() as session, session.begin():
+        subscription = await session.scalar(select(Subscription))
+        assert subscription
+        subscription.status = SubscriptionStatus.EXPIRED
+    from club_bot.services.access import AccessDeniedError
+    with pytest.raises(AccessDeniedError):
+        await access.create_invites(123)
+    assert bot.status == "kicked"
+    assert not bot.created
     await engine.dispose()
 
 

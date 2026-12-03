@@ -16,6 +16,7 @@ from club_bot.domain.enums import ResourceType
 from club_bot.domain.rules import as_utc, utc_now
 from club_bot.domain.trial import add_trial_period
 from club_bot.models import Admin, AppSetting, Plan, TelegramResource, plan_resources
+from club_bot.repositories import UserRepository
 from club_bot.services.telegram_content import TelegramContent
 
 
@@ -231,6 +232,10 @@ class SettingsService:
 
 
 class CatalogService:
+    async def has_used_trial(self, telegram_id: int) -> bool:
+        async with self.session_factory() as session:
+            return await UserRepository(session).has_used_trial(telegram_id)
+
     def __init__(
         self,
         session_factory: async_sessionmaker[AsyncSession],

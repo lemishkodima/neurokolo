@@ -161,13 +161,7 @@ class SubscriptionService:
                     raise CheckoutOwnerNotFoundError(telegram_id)
             use_trial = plan.trial_price is not None and plan.trial_price < plan.price
             if use_trial and user is not None:
-                used = await session.scalar(select(CheckoutSession.id).where(
-                    CheckoutSession.user_id == user.id,
-                    CheckoutSession.recurring_amount.is_not(None),
-                    CheckoutSession.amount < CheckoutSession.recurring_amount,
-                    CheckoutSession.status.in_([CheckoutStatus.PAID, CheckoutStatus.CLAIMED]),
-                ).limit(1))
-                use_trial = used is None
+                use_trial = not await UserRepository(session).has_used_trial(user.telegram_id)
             first_amount = plan.trial_price if use_trial else plan.price
             assert first_amount is not None
             initial_months = plan.trial_months if use_trial else plan.billing_months

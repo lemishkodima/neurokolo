@@ -437,6 +437,13 @@ legacy expired production subscription and suspends only rules that WayForPay st
 
 ## Production notes
 
+- A confirmed bot unban retains the preceding bot-ban provenance so a returning paid
+  member can retry if Telegram reports `kicked` again. Later manual moderation is a
+  recovery barrier; unknown bans are not lifted. Joining still requires entitlement.
+- After a used trial, the bot offers regular renewal terms without trial promotions.
+  Equivalent renewal options (price, currency, period, active resources) are deduplicated.
+  Checkout and menu share the same paid-trial eligibility check.
+
 - Access failure admin notifications are muted by default. Set
   `ACCESS_ERROR_ADMIN_ALERTS_ENABLED=true` to enable them. Access checks, retries,
   audit history and error logging continue while notifications are muted.
