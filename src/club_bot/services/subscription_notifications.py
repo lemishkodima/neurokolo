@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
 
 from club_bot.bot.access_text import JOIN_INSTRUCTIONS
+from club_bot.bot.keyboards import main_menu
 from club_bot.domain.enums import PaymentStatus, SubscriptionStatus
 from club_bot.domain.payments import canonical_wayforpay_order_reference
 from club_bot.domain.rules import as_utc, utc_now
@@ -73,7 +74,7 @@ class SubscriptionNotificationService:
         self.failed_payment_admin_alerts_enabled = failed_payment_admin_alerts_enabled
         self.recurring_rule_admin_alerts_enabled = recurring_rule_admin_alerts_enabled
 
-    async def send_activated(self, telegram_id: int) -> bool:
+    async def send_activated(self, telegram_id: int, *, restore_menu: bool = False) -> bool:
         try:
             invites = await self.access_service.create_invites(telegram_id)
         except Exception:
@@ -96,15 +97,23 @@ class SubscriptionNotificationService:
                 ]
             )
         text = await self.settings_service.get("payment_success_text")
-        if invites:
-            text += "\n\n" + JOIN_INSTRUCTIONS
-        else:
+        if not invites:
             text += (
                 "\n\nНе вдалося підготувати посилання входу. Зверніться до техпідтримки. "
                 "Повторна оплата не потрібна; спробуйте «Увійти в КЛУБ» після вирішення проблеми."
             )
         try:
-            await self.bot.send_message(telegram_id, text, reply_markup=markup)
+            if restore_menu:
+                # Telegram cannot attach inline buttons and a reply keyboard to one message.
+                await self.bot.send_message(
+                    telegram_id, text, reply_markup=main_menu(await self.settings_service.labels()),
+                )
+                if markup is not None:
+                    await self.bot.send_message(telegram_id, JOIN_INSTRUCTIONS, reply_markup=markup)
+            else:
+                if markup is not None:
+                    text += "\n\n" + JOIN_INSTRUCTIONS
+                await self.bot.send_message(telegram_id, text, reply_markup=markup)
         except TelegramAPIError:
             logger.exception("Could not notify Telegram user %s about activation", telegram_id)
             return False

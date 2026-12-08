@@ -6,7 +6,7 @@ from aiogram.enums import ChatMemberStatus, ChatType
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import ChatJoinRequest, ChatMemberUpdated
 
-from club_bot.bot.access_text import ACCESS_GRANTED_TEXT, channel_url
+from club_bot.bot.access_text import ACCESS_GRANTED_TEXT
 from club_bot.bot.keyboards import resource_links
 from club_bot.domain.enums import ResourceType
 from club_bot.services.access import AccessService
@@ -55,7 +55,7 @@ async def review_join_request(
                 event.from_user.id,
                 ACCESS_GRANTED_TEXT,
                 reply_markup=resource_links([
-                    ("Увійти в Канал клубу", channel_url(event.chat.id)),
+                    ("Увійти в Канал клубу", access_service.member_entry_url(event.chat.id)),
                 ]),
             )
         except TelegramAPIError:

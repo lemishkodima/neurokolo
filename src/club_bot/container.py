@@ -123,6 +123,11 @@ def build_container(settings: Settings) -> Container:
         expiration_guard=subscription_service,
         admin_service=admin_service,
         admin_alerts_enabled=settings.access_error_admin_alerts_enabled,
+        forum_entry=(
+            (settings.club_forum_chat_id, settings.club_forum_entry_url.get_secret_value())
+            if settings.club_forum_chat_id is not None and settings.club_forum_entry_url is not None
+            else None
+        ),
     )
     catalog_service = CatalogService(
         session_factory, default_plan_code=settings.default_plan_code,

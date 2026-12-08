@@ -887,6 +887,13 @@ class SubscriptionService:
             )
             return int(telegram_id) if telegram_id is not None else None
 
+    async def has_current_access(self, telegram_id: int) -> bool:
+        cutoff = utc_now() - timedelta(hours=self.grace_period_hours)
+        return any(
+            view.current_period_end is not None and as_utc(view.current_period_end) > cutoff
+            for view in await self.current_subscriptions_for_telegram_user(telegram_id)
+        )
+
     async def current_for_telegram_user(self, telegram_id: int) -> SubscriptionView | None:
         subscriptions = await self.current_subscriptions_for_telegram_user(telegram_id)
         return subscriptions[0] if subscriptions else None

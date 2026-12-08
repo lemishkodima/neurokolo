@@ -206,6 +206,10 @@ async def test_system_router_forwards_join_request_identity_and_link() -> None:
             self.request = kwargs
             return True
 
+        def member_entry_url(self, chat_id: int) -> str:
+            assert chat_id == -100123
+            return "https://t.me/+forum-entry"
+
     access = FakeAccessService()
     event = SimpleNamespace(
         chat=SimpleNamespace(id=-100123, title="Клуб"),
@@ -236,6 +240,30 @@ async def test_paid_returning_user_is_unbanned_before_invite(tmp_path: Path) -> 
     assert invites
     assert await access._owns_ban(-100123, 123)
     await engine.dispose()
+
+
+async def test_forum_entry_is_only_a_shortcut_for_existing_member(tmp_path: Path) -> None:
+    engine, _session_factory, access, bot, _subscription_id = await _access_service(tmp_path)
+    try:
+        forum_url = "https://t.me/+forum-entry"
+        access.forum_entry = (-100123, forum_url)
+        pending = await access.create_invites(123)
+        assert pending[0].url == "https://t.me/+personal-1"
+        assert not pending[0].joined
+        for telegram_id in (123, 999):
+            assert not await access.handle_join_request(
+                chat_id=-100123, telegram_id=telegram_id, invite_link=forum_url,
+            )
+        assert bot.approved == []
+        assert bot.revoked == []
+        assert bot.declined == [(-100123, 123), (-100123, 999)]
+        bot.status = "member"
+        linked = await access.create_invites(123)
+        assert linked[0].url == forum_url and linked[0].joined
+        assert len(bot.created) == 1
+        assert access.member_entry_url(-100456) == "https://t.me/c/456/1"
+    finally:
+        await engine.dispose()
 
 
 async def test_existing_member_gets_channel_not_new_invite(tmp_path: Path) -> None:

@@ -79,16 +79,21 @@ async def start(
             )
             return
         if result.paid:
-            await message.answer(
-                "Особистий кабінет активовано.",
-                reply_markup=main_menu(labels),
+            await subscription_notification_service.send_activated(
+                message.from_user.id, restore_menu=True,
             )
-            await subscription_notification_service.send_activated(message.from_user.id)
         else:
             await message.answer(
                 "Акаунт прив’язано. Очікую підтвердження оплати від WayForPay.",
                 reply_markup=main_menu(labels),
             )
+        return
+
+    if not argument and await subscription_service.has_current_access(message.from_user.id):
+        await message.answer(
+            "Щоб відкрити клуб, натисніть «Увійти в КЛУБ».",
+            reply_markup=main_menu(labels),
+        )
         return
 
     await message.answer(await settings_service.get("welcome_text"), reply_markup=main_menu(labels))

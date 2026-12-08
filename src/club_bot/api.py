@@ -534,7 +534,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
       background: #0d1517; }}
     body {{ visibility: hidden; margin: 0; min-height: 100vh; display: grid; place-items: center;
       background: #0d1517; color: #f4f7f8; }}
-    main {{ width: min(32rem, calc(100% - 3rem)); padding: 2.5rem;
+    main {{ box-sizing: border-box; width: min(32rem, calc(100% - 2rem));
+      padding: clamp(1rem, 5vw, 2.5rem);
       border: 1px solid #29464d; border-radius: 1.5rem; background: #142126; }}
     p {{ color: #b9c9cd; line-height: 1.6; }}
     button {{ width: 100%; margin-top: 1rem; padding: 1rem; border: 0;
@@ -613,28 +614,42 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await container.subscription_service.checkout_owner_telegram_id_by_token(token)
         )
         bot_url = f"https://t.me/{quote(container.settings.bot_username, safe='')}"
-        if telegram_id is not None:
-            title = "Оплату передано на перевірку"
-            message = (
-                "Після підписаного підтвердження WayForPay бот автоматично активує "
-                "підписку та надішле персональні посилання доступу. Додаткове "
-                "підтвердження в боті не потрібне."
-            )
-            button = "Відкрити бота"
-            destination_url = bot_url
+        paid = payment_status in (CheckoutStatus.PAID, CheckoutStatus.CLAIMED)
+        if paid:
+            title = "НЕ ЗАКРИВАЙТЕ СТОРІНКУ!"
+            if telegram_id is None:
+                button = "Активувати підписку в Telegram"
+                message = (
+                    "Вашу оплату підтверджено. Щоб активувати підписку та потрапити "
+                    'в канал навчання – натисніть кнопку нижче "Активувати підписку в Telegram". '
+                    "Після переходу в телеграм, бот допоможе вам доєднатись до нашого клубу. "
+                    "Це займе буквально 10 секунд. Дякую!"
+                )
+            else:
+                button = "Відкрити бота в Telegram"
+                message = (
+                    "Вашу оплату підтверджено. Підписку вже прив’язано до вашого акаунта. "
+                    "Відкрийте бота в Telegram і натисніть «Отримати доступ» "
+                    "або «Увійти в КЛУБ». Повторна активація не потрібна."
+                )
         else:
-            paid = payment_status in (CheckoutStatus.PAID, CheckoutStatus.CLAIMED)
-            title = "Оплату підтверджено" if paid else "Очікуємо підтвердження оплати"
-            message = (
-                "Перейдіть у Telegram та натисніть Start / Розпочати. Оплачена підписка "
-                "прив’яжеться до вашого акаунта — повторно платити не потрібно. "
-                "Не передавайте це персональне посилання іншим людям."
-                if paid else
-                "Підтвердження WayForPay ще не отримано. Можете перейти в бот і натиснути "
-                "Start / Розпочати: після підтвердження оплати доступ активується автоматично."
-            )
-            button = "Активувати підписку в Telegram" if paid else "Перейти в Telegram"
-            destination_url = f"{bot_url}?start=claim_{quote(token, safe='')}"
+            title = "Очікуємо підтвердження оплати"
+            button = "Перейти в Telegram"
+            message = "Підтвердження WayForPay ще не отримано. "
+            if telegram_id is None:
+                message += (
+                    "Можете перейти в бот і натиснути «Розпочати», щоб прив’язати оплату. "
+                    "Доступ активується тільки після підтвердження платежу."
+                )
+            else:
+                message += (
+                    "Після підтвердження оплати бот автоматично надішле доступ. "
+                    "Додаткове підтвердження в боті не потрібне."
+                )
+
+        destination_url = (
+            f"{bot_url}?start=claim_{quote(token, safe='')}" if telegram_id is None else bot_url
+        )
         escaped_destination_url = escape(destination_url, quote=True)
         nonce = secrets.token_urlsafe(24)
         body = f"""<!doctype html>
@@ -647,7 +662,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     :root {{ color-scheme: dark; font-family: system-ui, -apple-system, sans-serif; }}
     body {{ margin: 0; min-height: 100vh; display: grid; place-items: center;
       background: #0d1517; color: #f4f7f8; }}
-    main {{ width: min(32rem, calc(100% - 3rem)); padding: 2.5rem;
+    main {{ box-sizing: border-box; width: min(32rem, calc(100% - 2rem));
+      padding: clamp(1rem, 5vw, 2.5rem);
       border: 1px solid #29464d; border-radius: 1.5rem; background: #142126; }}
     p {{ color: #b9c9cd; line-height: 1.6; }}
     a {{ display: block; margin-top: 1rem; padding: 1rem; border-radius: .8rem;
@@ -658,8 +674,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 <body>
   <main>
     <h1>{title}</h1>
-    <p>{message}</p>
+    <p>{escape(message)}</p>
     <a href="{escaped_destination_url}">{button}</a>
+    {('<p>Не передавайте це персональне посилання іншим людям.</p>'
+      if telegram_id is None else '')}
   </main>
   <script nonce="{nonce}">{PARENT_SCRIPT}</script>
 </body>

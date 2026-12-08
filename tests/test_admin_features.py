@@ -6,6 +6,7 @@ from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import AsyncMock
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -311,6 +312,35 @@ async def test_start_records_landing_source() -> None:
     )
     assert landing_service.recorded == [(user_id, "instagram-july")]
     assert message.answers == ["Welcome"]
+
+
+@pytest.mark.parametrize("argument", ["", "claim_personal"])
+async def test_start_skips_redundant_greeting_for_member_or_paid_claim(argument: str) -> None:
+    message = SimpleNamespace(from_user=SimpleNamespace(id=501), answer=AsyncMock())
+    subscriptions = SimpleNamespace(
+        has_current_access=AsyncMock(return_value=True),
+        claim_checkout=AsyncMock(return_value=SimpleNamespace(paid=True)),
+    )
+    settings = SimpleNamespace(labels=AsyncMock(return_value=None), get=AsyncMock())
+    notifications = SimpleNamespace(send_activated=AsyncMock())
+    users = SimpleNamespace(upsert_telegram_user=AsyncMock())
+    await start(
+        message,  # type: ignore[arg-type]
+        SimpleNamespace(args=argument),  # type: ignore[arg-type]
+        users,  # type: ignore[arg-type]
+        SimpleNamespace(),  # type: ignore[arg-type]
+        subscriptions,  # type: ignore[arg-type]
+        settings,  # type: ignore[arg-type]
+        notifications,  # type: ignore[arg-type]
+    )
+    settings.get.assert_not_awaited()
+    if argument:
+        message.answer.assert_not_awaited()
+        notifications.send_activated.assert_awaited_once_with(501, restore_menu=True)
+    else:
+        message.answer.assert_awaited_once()
+        assert "Увійти в КЛУБ" in message.answer.call_args.args[0]
+        notifications.send_activated.assert_not_awaited()
 
 
 async def test_join_button_contains_signed_personal_checkout_owner() -> None:

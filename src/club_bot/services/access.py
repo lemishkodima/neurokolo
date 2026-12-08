@@ -79,6 +79,7 @@ class AccessService:
         expiration_guard: ExpirationGuard | None = None,
         admin_service: AdminService | None = None,
         admin_alerts_enabled: bool = True,
+        forum_entry: tuple[int, str] | None = None,
     ) -> None:
         self.session_factory = session_factory
         self.bot = bot
@@ -87,6 +88,15 @@ class AccessService:
         self.expiration_guard = expiration_guard
         self.admin_service = admin_service
         self.admin_alerts_enabled = admin_alerts_enabled
+        self.forum_entry = forum_entry
+
+    def member_entry_url(self, chat_id: int) -> str:
+        # The forum's dedicated link opens the chat without a message/topic anchor.
+        # It is deliberately not a recorded personal invite: outsiders cannot get
+        # approved by handle_join_request even if a member forwards the link.
+        if self.forum_entry is not None and self.forum_entry[0] == chat_id:
+            return self.forum_entry[1]
+        return channel_url(chat_id)
 
     async def create_invites(self, telegram_id: int) -> list[ResourceInvite]:
         try:
@@ -144,7 +154,8 @@ class AccessService:
             for resource in resources:
                 if await self._ensure_not_banned(resource.chat_id, telegram_id):
                     invites.append(ResourceInvite(
-                        name=resource.name, url=channel_url(resource.chat_id), joined=True,
+                        name=resource.name, url=self.member_entry_url(resource.chat_id),
+                        joined=True,
                     ))
                     continue
                 membership = await session.scalar(

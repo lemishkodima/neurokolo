@@ -25,3 +25,12 @@ service with the same Telegram token.
 
 The backup container creates a custom-format PostgreSQL dump daily and restores it
 into a temporary database before marking the backup successful.
+
+For a private Telegram forum, optionally configure `CLUB_FORUM_CHAT_ID` and
+`CLUB_FORUM_ENTRY_URL` together in the application environment. Create a dedicated
+Telegram invite for that **same** forum with `creates_join_request=True`, no expiry,
+and verify Telegram reports it as non-primary, non-revoked, and approval-only.
+Do not use the primary link or any link that can admit users directly. Keep it out
+of Git and logs. The application only sends the navigation link after a successful
+personal join request or a verified existing membership. It never treats the
+navigation link as an eligible membership invite. Other resources are unchanged.

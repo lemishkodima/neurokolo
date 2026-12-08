@@ -392,10 +392,14 @@ async def test_external_checkout_completion_uses_real_paid_state(
             token, reference = row.public_token, row.order_reference
         pending = await c.get("/checkout/complete", params={"token": token})
         assert "Очікуємо підтвердження" in pending.text
+        assert "Вашу оплату підтверджено" not in pending.text
+        assert "НЕ ЗАКРИВАЙТЕ СТОРІНКУ!" not in pending.text
         assert (await c.post("/checkout/meta-purchase", json={"token": token})).json() is None
         await service.process_callback(callback(services[2], reference, "10.00"))
         paid = await c.post("/checkout/complete", params={"token": token})
-        assert "Оплату підтверджено" in paid.text
+        assert "НЕ ЗАКРИВАЙТЕ СТОРІНКУ!" in paid.text
+        assert "Вашу оплату підтверджено." in paid.text
+        assert ">Активувати підписку в Telegram</a>" in paid.text
         assert f"start=claim_{token}" in paid.text
         assert "connect.facebook.net" not in paid.text
         assert "allow-same-origin" not in paid.text

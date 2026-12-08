@@ -621,7 +621,8 @@ async def test_referral_registration(
         assert referral.status == ReferralStatus.REGISTERED
 
 
-async def test_activation_notification_contains_personal_invite_button() -> None:
+@pytest.mark.parametrize("restore_menu", [False, True])
+async def test_activation_notification_contains_personal_invite_button(restore_menu: bool) -> None:
     class FakeAccessService:
         async def create_invites(self, telegram_id: int) -> list[ResourceInvite]:
             assert telegram_id == 123
@@ -639,16 +640,22 @@ async def test_activation_notification_contains_personal_invite_button() -> None
             assert key == "payment_success_text"
             return "✅ <b>Власний текст успішної оплати</b>"
 
+        async def labels(self) -> None:
+            return None
+
     bot = FakeBot()
     service = SubscriptionNotificationService(  # type: ignore[arg-type]
         bot,
         FakeAccessService(),  # type: ignore[arg-type]
         FakeSettingsService(),  # type: ignore[arg-type]
     )
-    assert await service.send_activated(123) is True
-    chat_id, text, markup = bot.messages[0]
+    assert await service.send_activated(123, restore_menu=restore_menu) is True
+    assert len(bot.messages) == (2 if restore_menu else 1)
+    assert "Власний текст успішної оплати" in bot.messages[0][1]
+    if restore_menu:
+        assert bot.messages[0][2].keyboard[0][0].text == "Увійти в КЛУБ"  # type: ignore[attr-defined]
+    chat_id, text, markup = bot.messages[-1]
     assert chat_id == 123
-    assert "Власний текст успішної оплати" in text
     assert "Отримати доступ" in text
     assert markup.inline_keyboard[0][0].text == "Отримати доступ"  # type: ignore[union-attr]
     assert markup.inline_keyboard[0][0].url == "https://t.me/+personal"  # type: ignore[union-attr]

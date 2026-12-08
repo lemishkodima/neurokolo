@@ -266,7 +266,8 @@ async def test_personal_checkout_is_prebound_and_completion_needs_no_claim() -> 
     )
     owner_lookup.assert_awaited_once_with(checkout.checkout_token)
     assert completion_page.status_code == 200
-    assert "Додаткове підтвердження в боті не потрібне" in completion_page.text
+    assert "Повторна активація не потрібна" in completion_page.text
+    assert "НЕ ЗАКРИВАЙТЕ СТОРІНКУ!" in completion_page.text
     assert "Відкрити бота" in completion_page.text
     assert "start=claim_" not in completion_page.text
     assert tampered_page.status_code == 400

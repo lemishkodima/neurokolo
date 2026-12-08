@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 from pathlib import Path
+from re import fullmatch
 from typing import Literal
 from urllib.parse import urlparse
 
@@ -44,6 +45,10 @@ class Settings(BaseSettings):
     wayforpay_checkout_url: str = "https://secure.wayforpay.com/pay"
     wayforpay_regular_count: int = Field(default=24, ge=1, le=99)
 
+    # Optional separate, approval-only link for opening the club forum as a whole.
+    club_forum_chat_id: int | None = None
+    club_forum_entry_url: SecretStr | None = None
+
     invite_ttl_seconds: int = Field(default=3600, ge=60, le=86400)
     payment_grace_period_hours: int = Field(default=24, ge=0, le=168)
     payment_grace_reminder_hours_before: int = Field(default=2, ge=1, le=24)
@@ -81,6 +86,22 @@ class Settings(BaseSettings):
     @classmethod
     def strip_at_sign(cls, value: str) -> str:
         return value.removeprefix("@")
+
+    @model_validator(mode="after")
+    def validate_club_forum_entry(self) -> Settings:
+        if self.club_forum_chat_id is None and self.club_forum_entry_url is None:
+            return self
+        if (
+            self.club_forum_chat_id is None
+            or not str(self.club_forum_chat_id).startswith("-100")
+            or self.club_forum_entry_url is None
+            or not fullmatch(
+                r"https://t\.me/\+[A-Za-z0-9_-]+",
+                self.club_forum_entry_url.get_secret_value(),
+            )
+        ):
+            raise ValueError("Configure both the club forum chat ID and its join-request link")
+        return self
 
     @model_validator(mode="after")
     def validate_production_configuration(self) -> Settings:
