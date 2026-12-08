@@ -11,6 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
 
+from club_bot.bot.access_text import ACTIVATED_TEXT
 from club_bot.domain.billing import validate_billing_months
 from club_bot.domain.enums import ResourceType
 from club_bot.domain.rules import as_utc, utc_now
@@ -32,10 +33,10 @@ class MenuLabels:
 
 DEFAULT_SETTINGS = {
     "button_about": "Про клуб 💎",
-    "button_join": "Доєднатися ✅",
+    "button_join": "Увійти в КЛУБ",
     "button_subscription": "Моя підписка",
     "button_materials": "Матеріали 📚",
-    "button_support": "Техпідтримка ⚙️",
+    "button_support": "Техпідтримка",
     "club_about_text": (
         "<b>Закритий клуб</b> — уроки, оновлення, тематичні обговорення та підтримка "
         "в одному Telegram-просторі. Доступ діє, поки активна щомісячна підписка."
@@ -45,10 +46,7 @@ DEFAULT_SETTINGS = {
         "Тут зібрані уроки, практичні матеріали, тематичні гілки та спільнота. "
         "Керуйте підпискою й доступом через меню нижче."
     ),
-    "payment_success_text": (
-        "✅ <b>Підписку успішно оформлено!</b>\n\n"
-        "Оплату підтверджено, доступ до клубу активовано."
-    ),
+    "payment_success_text": ACTIVATED_TEXT,
     "wayforpay_test_mode_until": "",
 }
 

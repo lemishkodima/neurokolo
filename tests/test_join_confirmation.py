@@ -22,9 +22,10 @@ async def test_join_confirmation_only_after_approval(approved: bool) -> None:
         bot.send_message.assert_awaited_once()
         recipient, message = bot.send_message.call_args.args
         assert recipient == 501
-        assert "Вступ підтверджено" in message
-        assert "Клуб &lt;AI&gt;" in message
-        assert "списку чатів Telegram" in message
+        assert "Доступ</b> отримано!" in message
+        button = bot.send_message.call_args.kwargs["reply_markup"].inline_keyboard[0][0]
+        assert button.text == "Увійти в Канал клубу"
+        assert button.url == "https://t.me/c/123/1"
     else:
         bot.send_message.assert_not_awaited()
 

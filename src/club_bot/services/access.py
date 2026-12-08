@@ -15,6 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
 
+from club_bot.bot.access_text import channel_url
 from club_bot.domain.enums import MembershipStatus, SubscriptionStatus
 from club_bot.domain.rules import as_utc, utc_now
 from club_bot.models import (
@@ -45,6 +46,7 @@ class AccessRecoveryError(RuntimeError):
 class ResourceInvite:
     name: str
     url: str
+    joined: bool = False
 
 
 @dataclass(frozen=True)
@@ -140,7 +142,11 @@ class AccessService:
             invites: list[ResourceInvite] = []
             expires_at = now + timedelta(seconds=self.invite_ttl_seconds)
             for resource in resources:
-                await self._ensure_not_banned(resource.chat_id, telegram_id)
+                if await self._ensure_not_banned(resource.chat_id, telegram_id):
+                    invites.append(ResourceInvite(
+                        name=resource.name, url=channel_url(resource.chat_id), joined=True,
+                    ))
+                    continue
                 membership = await session.scalar(
                     select(ResourceMembership).where(
                         ResourceMembership.user_id == user.id,
@@ -206,14 +212,17 @@ class AccessService:
             )
             return event is not None and event.action == "bot_ban"
 
-    async def _ensure_not_banned(self, chat_id: int, telegram_id: int) -> None:
+    async def _ensure_not_banned(self, chat_id: int, telegram_id: int) -> bool:
         member = await self.bot.get_chat_member(chat_id=chat_id, user_id=telegram_id)
         if member.status != "kicked":
-            return
+            return member.status in {"member", "administrator", "creator"} or (
+                member.status == "restricted" and bool(getattr(member, "is_member", False))
+            )
         if not await self._owns_ban(chat_id, telegram_id):
             await self.record_access_event(chat_id, telegram_id, "unknown_or_manual_ban")
             raise AccessRecoveryError("Блокування потребує перевірки адміністратора")
         await self._verified_unban(chat_id, telegram_id)
+        return False
 
     async def _verified_unban(self, chat_id: int, telegram_id: int) -> None:
         await self.record_access_event(chat_id, telegram_id, "unban_requested")

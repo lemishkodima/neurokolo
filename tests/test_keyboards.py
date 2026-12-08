@@ -19,11 +19,9 @@ def test_main_menu_shows_subscription_status_button() -> None:
     ]
 
     assert button_texts == [
-        "Про клуб",
         "Доєднатися",
         "Моя підписка",
-        "Матеріали",
-        "Скасувати підписку ❌",
         "Техпідтримка",
+        "Скасувати підписку",
     ]
     assert labels.subscription in button_texts

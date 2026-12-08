@@ -502,8 +502,7 @@ async def test_join_with_subscription_sends_configured_content_and_invite() -> N
             self.chat = SimpleNamespace(id=501)
 
         async def answer(self, _text: str, **_kwargs: object) -> None:
-            assert "Як увійти до клубу" in _text
-            assert "до списку чатів Telegram" in _text
+            assert "Отримати доступ" in _text
 
     bot = FakeBot()
     await join(
@@ -519,7 +518,7 @@ async def test_join_with_subscription_sends_configured_content_and_invite() -> N
     keyboard = bot.markup.inline_keyboard  # type: ignore[union-attr]
     assert keyboard[0][0].text == "Правила"
     assert keyboard[0][0].style == "primary"
-    assert keyboard[1][0].text == "Закритий канал"
+    assert keyboard[1][0].text == "Отримати доступ"
     assert keyboard[1][0].url == "https://t.me/+personal"
     assert keyboard[1][0].style == "success"
 

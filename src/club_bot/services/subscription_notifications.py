@@ -87,7 +87,8 @@ class SubscriptionNotificationService:
                 inline_keyboard=[
                     [
                         InlineKeyboardButton(
-                            text=(f"{invite.name} 💎" if multiple else "Доєднатися 💎"),
+                            text=(f"Отримати доступ: {invite.name}" if multiple
+                                  else "Отримати доступ"),
                             url=invite.url,
                         )
                     ]
@@ -100,7 +101,7 @@ class SubscriptionNotificationService:
         else:
             text += (
                 "\n\nНе вдалося підготувати посилання входу. Зверніться до техпідтримки. "
-                "Повторна оплата не потрібна; спробуйте «Доєднатися» після вирішення проблеми."
+                "Повторна оплата не потрібна; спробуйте «Увійти в КЛУБ» після вирішення проблеми."
             )
         try:
             await self.bot.send_message(telegram_id, text, reply_markup=markup)

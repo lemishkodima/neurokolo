@@ -238,6 +238,17 @@ async def test_paid_returning_user_is_unbanned_before_invite(tmp_path: Path) -> 
     await engine.dispose()
 
 
+async def test_existing_member_gets_channel_not_new_invite(tmp_path: Path) -> None:
+    engine, _, access, bot, _ = await _access_service(tmp_path)
+    bot.status = "member"
+    links = await access.create_invites(123)
+    assert links[0].joined is True
+    assert links[0].url == "https://t.me/c/123/1"
+    assert not bot.created
+    assert not bot.revoked
+    await engine.dispose()
+
+
 @pytest.mark.parametrize("source", [None, "manual_ban", "manual_unban"])
 @pytest.mark.parametrize("alerts_enabled", [True, False])
 async def test_unknown_and_manual_bans_are_preserved(

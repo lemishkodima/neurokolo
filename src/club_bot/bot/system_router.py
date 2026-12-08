@@ -6,6 +6,8 @@ from aiogram.enums import ChatMemberStatus, ChatType
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import ChatJoinRequest, ChatMemberUpdated
 
+from club_bot.bot.access_text import ACCESS_GRANTED_TEXT, channel_url
+from club_bot.bot.keyboards import resource_links
 from club_bot.domain.enums import ResourceType
 from club_bot.services.access import AccessService
 from club_bot.services.admin import AdminService, CatalogService
@@ -48,14 +50,13 @@ async def review_join_request(
         event.chat.id,
     )
     if approved:
-        title = escape(event.chat.title or "Клуб")
         try:
             await bot.send_message(
                 event.from_user.id,
-                f"✅ Вступ підтверджено! Ви вже учасник «{title}».\n\n"
-                "Поверніться до списку чатів Telegram і відкрийте цей канал або групу. "
-                "Якщо не бачите — введіть назву в пошуку Telegram.\n\n"
-                "Повторно натискати старе запрошення не потрібно: воно одноразове.",
+                ACCESS_GRANTED_TEXT,
+                reply_markup=resource_links([
+                    ("Увійти в Канал клубу", channel_url(event.chat.id)),
+                ]),
             )
         except TelegramAPIError:
             logger.warning("Could not notify user %s about approved join", event.from_user.id)

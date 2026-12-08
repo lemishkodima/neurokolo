@@ -9,7 +9,7 @@ from aiogram.filters import Command, CommandStart
 from aiogram.filters.command import CommandObject
 from aiogram.types import CallbackQuery, Message
 
-from club_bot.bot.access_text import JOIN_INSTRUCTIONS
+from club_bot.bot.access_text import ACCESS_GRANTED_TEXT, JOIN_INSTRUCTIONS
 from club_bot.bot.keyboards import (
     cancel_confirmation,
     checkout_plan_buttons,
@@ -100,7 +100,7 @@ async def about(message: Message, settings_service: SettingsService, bot: Bot) -
         await message.answer(await settings_service.get("club_about_text"))
 
 
-@router.message(F.text == "Доєднатися ✅")
+@router.message(F.text.in_({"Доєднатися ✅", "Увійти в КЛУБ"}))
 async def join(
     message: Message,
     settings: Settings,
@@ -123,9 +123,16 @@ async def join(
         return
 
     if invites is not None:
-        invite_buttons = [
-            [{"text": invite.name, "url": invite.url, "style": "success"}]
+        links = [
+            (("Увійти в Канал клубу" if invite.joined else "Отримати доступ")
+             + (f": {invite.name}" if len(invites) > 1 else ""), invite.url)
             for invite in invites
+        ]
+        instructions = (ACCESS_GRANTED_TEXT if invites and all(i.joined for i in invites)
+                        else JOIN_INSTRUCTIONS)
+        invite_buttons = [
+            [{"text": name, "url": url, "style": "success"}]
+            for name, url in links
         ]
         configured = await _send_configured_content(
             message,
@@ -137,11 +144,11 @@ async def join(
         if invites:
             if not configured:
                 await message.answer(
-                    "Ваш доступ активний.\n\n" + JOIN_INSTRUCTIONS,
-                    reply_markup=resource_links([(invite.name, invite.url) for invite in invites]),
+                    instructions,
+                    reply_markup=resource_links(links),
                 )
             else:
-                await message.answer(JOIN_INSTRUCTIONS)
+                await message.answer(instructions)
         else:
             await message.answer("Підписка активна, але для тарифу ще не додано каналів.")
         return
@@ -217,7 +224,7 @@ async def materials(
         await message.answer("Матеріали поки не налаштовані адміністратором.")
 
 
-@router.message(F.text == "Скасувати підписку ❌")
+@router.message(F.text.in_({"Скасувати підписку ❌", "Скасувати підписку"}))
 async def ask_cancel(message: Message, subscription_service: SubscriptionService) -> None:
     if message.from_user is None:
         return

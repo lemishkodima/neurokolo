@@ -437,6 +437,11 @@ legacy expired production subscription and suspends only rules that WayForPay st
 
 ## Production notes
 
+The member keyboard contains Club entry, My subscription, Support and Cancel only.
+After activation, Get access uses an owner-checked join request. Only after approval
+does the bot send Access received with an internal channel link; this is not an invite
+and grants no access by itself. Existing members receive that channel link on entry.
+
 ### Plan audiences
 
 In `/admin → Тарифи й доступ → tariff → Кому показувати`, choose one automatic group:
