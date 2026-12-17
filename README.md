@@ -298,6 +298,14 @@ Existing checkout and subscription terms do not change when the tariff is edited
 
 Use `🔗 Оплата з сайту` in the same tariff menu to copy its public
 `/checkout?plan_code=...` URL. Publish this URL, not a customer's personal claim link.
+
+Admins can use `/admin` → `🔎 Знайти оплату / Відновити доступ` in a private chat
+and enter the WayForPay order reference (not the fiscal receipt number).
+The read-only lookup returns the existing personal claim link only for a confirmed,
+unbound production checkout without recorded refunds. Verify the buyer before privately
+sending the link; do not open it yourself. Bound checkouts show the owner's Telegram ID
+instead. Recovery does not extend the paid period or create a new payment/recurring rule.
+
 Each visit creates a separate checkout. After signed payment confirmation, the return
 page offers a personal Telegram `start=claim_...` link. The customer opens it and presses
 Start; the bot binds the paid checkout to that Telegram account and issues access without

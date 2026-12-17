@@ -44,6 +44,7 @@ from club_bot.bot.admin_states import (
     LandingTemplateCreateStates,
     LandingTemplateEditStates,
     MenuContentStates,
+    PaymentRecoveryStates,
     PlanCreateStates,
     PlanEditStates,
     SettingEditStates,
@@ -72,8 +73,10 @@ from club_bot.services.landing_templates import (
     LandingTemplateNotFoundError,
     LandingTemplateService,
 )
+from club_bot.services.payment_recovery import recovery_details
 from club_bot.services.plan_audience import AUDIENCES, parse_telegram_ids
 from club_bot.services.stats import StatsService
+from club_bot.services.subscriptions import SubscriptionService
 from club_bot.services.telegram_content import (
     TelegramContent,
     copy_telegram_content,
@@ -199,6 +202,39 @@ async def admin_home(
     if isinstance(callback.message, Message):
         await callback.message.edit_text("<b>Адмін-панель клубу</b>", reply_markup=admin_menu())
     await callback.answer()
+
+
+@admin_router.callback_query(F.data == "adm:recover_payment")
+async def open_payment_recovery(
+    callback: CallbackQuery, admin_service: AdminService, state: FSMContext,
+) -> None:
+    if not await _authorized(callback, admin_service):
+        return
+    if not isinstance(callback.message, Message) or callback.message.chat.type != "private":
+        await callback.answer("Відкрийте адмінку в особистому чаті з ботом", show_alert=True)
+        return
+    await state.clear()
+    await state.set_state(PaymentRecoveryStates.reference)
+    await callback.message.answer(
+        "Надішліть номер замовлення WayForPay (наприклад CLUB-…). "
+        "Пошук нічого не змінює й не створює нової оплати.", reply_markup=back_to_admin(),
+    )
+    await callback.answer()
+
+
+@admin_router.message(PaymentRecoveryStates.reference)
+async def find_payment_recovery(
+    message: Message, admin_service: AdminService, subscription_service: SubscriptionService,
+) -> None:
+    if not await _authorized(message, admin_service):
+        return
+    if message.chat.type != "private":
+        await message.answer("Пошук доступний лише в особистому чаті з ботом.")
+        return
+    text = await recovery_details(
+        subscription_service.session_factory, subscription_service.bot_username, message.text or "",
+    )
+    await message.answer(text, reply_markup=back_to_admin(), disable_web_page_preview=True)
 
 
 @admin_router.callback_query(F.data == "adm:plans")

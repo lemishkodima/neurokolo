@@ -1,6 +1,10 @@
 from aiogram.fsm.state import State, StatesGroup
 
 
+class PaymentRecoveryStates(StatesGroup):
+    reference = State()
+
+
 class PlanCreateStates(StatesGroup):
     name = State()
     price = State()

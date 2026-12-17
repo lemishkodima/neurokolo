@@ -12,6 +12,9 @@ from club_bot.services.plan_audience import AUDIENCES
 def admin_menu() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
+            [InlineKeyboardButton(
+                text="🔎 Знайти оплату / Відновити доступ", callback_data="adm:recover_payment",
+            )],
             [
                 InlineKeyboardButton(text="📦 Тарифи й доступ", callback_data="adm:plans"),
                 InlineKeyboardButton(text="💬 Канали та групи", callback_data="adm:resources"),
